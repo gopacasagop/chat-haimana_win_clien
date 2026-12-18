@@ -1,0 +1,48 @@
+name: Build Windows WebView Client (No Server)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'windows_client/**'
+      - '.github/workflows/build-win-client.yml'
+
+jobs:
+  build-client:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.22'
+
+      - name: Install MSYS2 MinGW-w64 (for CGO WebView)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: mingw64
+          install: mingw-w64-x86_64-gcc
+
+      - name: Build HaimanaRadioClient.exe
+        working-directory: windows_client
+        shell: cmd
+        run: |
+          set PATH=C:\msys64\mingw64\bin;%PATH%
+          set CGO_ENABLED=1
+          go mod tidy
+          go build -ldflags="-H=windowsgui -s -w" -o HaimanaRadioClient.exe main.go
+
+      - name: Build Installer EXE (Inno Setup)
+        working-directory: windows_client
+        shell: cmd
+        run: |
+          iscc client_setup.iss
+
+      - name: Upload Client Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HaimanaRadioClient-Windows
+          path: |
+            windows_client/HaimanaRadioClient.exe
+            windows_client/output/HaimanaRadioClient_Setup.exe
